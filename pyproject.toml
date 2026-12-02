@@ -8,9 +8,9 @@ description = "Library for creating and consuming 5-Safes RO-Crates"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-  "rocrate"
+  "rocrate>=0.17.0"
 ]
 
 [tool.hatch.build.targets.wheel]
