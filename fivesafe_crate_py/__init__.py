@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from rocrate.rocrate import ROCrate
+from rocrate.utils import is_url
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
 
@@ -72,3 +75,38 @@ class FiveSafesCrate(ROCrate):
 
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
+
+    def add_packaged_copy(self, source, asset_id, dest_path=None,
+                          properties=None):
+        """Add a local file or folder as a packaged copy of an asset.
+
+        The asset (absolute IRI) must already be in the crate. The copy is a
+        separate entity that points back to it, as the Five Safes spec
+        requires: a file uses ``encodesCreativeWork``, a folder uses
+        ``exampleOfWork``. Folders are added with ``add_dataset``, so the
+        files inside are copied but not listed in the metadata.
+        """
+        if not isinstance(asset_id, str) or not is_url(asset_id):
+            raise ValueError(
+                f"asset_id must be an absolute IRI, got {asset_id!r}")
+        asset = self.get(asset_id)
+        if asset is None:
+            raise ValueError(
+                f"asset {asset_id} is not in the crate; add it first")
+
+        source = Path(source)
+        if not source.exists():
+            raise ValueError(
+                f"{source} does not exist (packaged copies must be local)")
+
+        props = dict(properties or {})
+        if "prov:wasDerivedFrom" in props:
+            raise ValueError(
+                "a packaged copy must not use prov:wasDerivedFrom")
+        if source.is_dir():
+            props["exampleOfWork"] = {"@id": asset.id}
+            return self.add_dataset(source, dest_path=dest_path,
+                                    properties=props)
+        props["encodesCreativeWork"] = {"@id": asset.id}
+        return self.add_file(source, dest_path=dest_path,
+                             properties=props)
