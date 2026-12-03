@@ -1,3 +1,4 @@
+import json
 import logging
 import shutil
 import tempfile
@@ -12,6 +13,28 @@ logger = logging.getLogger(__name__)
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
 METADATA_FILE = 'ro-crate-metadata.json'
+
+
+def is_snapshot(folder):
+    """True if `folder` holds a crate whose root has a `version`.
+
+    The spec says a working record must not have `version` and every
+    snapshot must, so this is how the two are told apart.
+    """
+    path = Path(folder) / METADATA_FILE
+    if not path.exists():
+        return False
+    graph = json.loads(path.read_text())["@graph"]
+    entities = {e["@id"]: e for e in graph}
+    root_id = entities[METADATA_FILE]["about"]["@id"]
+    return "version" in entities[root_id]
+
+
+def _refuse_snapshot_overwrite(folder):
+    """Raise an error if `folder` holds a snapshot (#24)."""
+    if is_snapshot(folder):
+        raise FileExistsError(
+            f"{folder} holds a snapshot, which must not be overwritten")
 
 
 class FiveSafesCrate(ROCrate):
@@ -81,6 +104,11 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
+    def write(self, base_path):
+        """Write the crate, but never over an existing snapshot (#24)."""
+        _refuse_snapshot_overwrite(base_path)
+        super().write(base_path)
+
     def safe_write(self, base_path):
         """Save the crate to `base_path`, leaving it as it was on failure.
 
@@ -89,6 +117,7 @@ class FiveSafesCrate(ROCrate):
         """
         folder = Path(base_path)  # accepts a string or a Path
         self._check_output_folder(folder)
+        _refuse_snapshot_overwrite(folder)
         folder.parent.mkdir(parents=True, exist_ok=True)
 
         # 1. Write to a new folder next to the output, so the final move is a
