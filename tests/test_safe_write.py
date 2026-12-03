@@ -49,10 +49,11 @@ def existing_crate(output, sample_file):
 
 # --- saving works ------------------------------------------------------------
 
-def test_new_folder(output, sample_file):
+@pytest.mark.parametrize("as_type", [str, Path])
+def test_new_folder(output, sample_file, as_type):
     crate = FiveSafesCrate()
     crate.add_file(sample_file)
-    crate.safe_write(output)
+    crate.safe_write(as_type(output))
 
     assert sorted(snapshot(output)) == ["analysis.py", "ro-crate-metadata.json"]
     assert leftovers(output) == []
@@ -155,3 +156,79 @@ def test_old_version_not_removed_still_saves(output, existing_crate,
     assert "could not be removed" in caplog.text
     old = [p for p in output.parent.iterdir() if p.name.startswith(".out.old-")]
     assert len(old) == 1, "the old version is kept and reported, not lost"
+
+
+# --- given the metadata file instead of the folder ---------------------------
+
+def test_path_to_metadata_file_refused(output, existing_crate):
+    with pytest.raises(NotADirectoryError):
+        FiveSafesCrate().safe_write(output / "ro-crate-metadata.json")
+
+    assert snapshot(output) == existing_crate
+    assert leftovers(output) == []
+
+
+def test_path_to_new_metadata_file_refused(output):
+    with pytest.raises(NotADirectoryError):
+        FiveSafesCrate().safe_write(output / "ro-crate-metadata.json")
+
+    assert not output.exists()
+
+
+def test_moving_old_folder_aside_fails_nothing_changed(output, existing_crate,
+                                                      monkeypatch):
+    real_rename = Path.rename
+
+    def rename(self_path, target):
+        if Path(target).name.startswith(".out.old-"):
+            raise OSError("in use")
+        return real_rename(self_path, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    with pytest.raises(OSError, match="in use"):
+        FiveSafesCrate().safe_write(output)
+
+    assert snapshot(output) == existing_crate
+    assert leftovers(output) == []
+
+
+# --- outputs that would go wrong or lose data are refused --------------------
+
+def test_folder_that_is_not_a_crate_refused(output):
+    output.mkdir()
+    (output / "thesis.docx").write_text("important")
+
+    with pytest.raises(FileExistsError, match="not a crate"):
+        FiveSafesCrate().safe_write(output)
+
+    assert snapshot(output) == {"thesis.docx": b"important"}
+    assert leftovers(output) == []
+
+
+def test_empty_folder_allowed(output):
+    output.mkdir()
+    FiveSafesCrate().safe_write(output)
+
+    assert (output / "ro-crate-metadata.json").is_file()
+
+
+def test_output_inside_crate_folder_refused(output, existing_crate):
+    crate = FiveSafesCrate(output)
+
+    with pytest.raises(ValueError, match="inside the crate's own folder"):
+        crate.safe_write(output / "copy")
+
+    assert snapshot(output) == existing_crate
+    assert leftovers(output) == []
+
+
+@pytest.mark.parametrize("name", [".", ".."])
+def test_dot_paths_refused(tmp_path, monkeypatch, name):
+    (tmp_path / "a").mkdir()
+    monkeypatch.chdir(tmp_path / "a")
+
+    with pytest.raises(ValueError, match="by name"):
+        FiveSafesCrate().safe_write(name)
+
+    assert [p.name for p in tmp_path.iterdir()] == ["a"]
+    assert list((tmp_path / "a").iterdir()) == []
