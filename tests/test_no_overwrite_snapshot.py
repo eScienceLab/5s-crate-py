@@ -2,6 +2,8 @@
 
 A snapshot is a crate whose root has `version`; a working record has none.
 """
+from pathlib import Path
+
 import pytest
 
 from fivesafe_crate_py import FiveSafesCrate, is_snapshot
@@ -25,8 +27,15 @@ def saved_working_record(output):
     FiveSafesCrate().write(output)
 
 
-def test_is_snapshot(output, saved_snapshot):
-    assert is_snapshot(output)
+@pytest.mark.parametrize("as_type", [str, Path])
+def test_is_snapshot(output, saved_snapshot, as_type):
+    assert is_snapshot(as_type(output))
+
+
+@pytest.mark.parametrize("save", ["write", "safe_write"])
+def test_refuses_snapshot_given_as_string(output, saved_snapshot, save):
+    with pytest.raises(FileExistsError, match="snapshot"):
+        getattr(FiveSafesCrate(), save)(str(output))
 
 
 def test_working_record_is_not_snapshot(output, saved_working_record):

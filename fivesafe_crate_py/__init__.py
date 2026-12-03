@@ -30,7 +30,8 @@ def is_snapshot(folder):
     return "version" in entities[root_id]
 
 
-def refuse_snapshot_overwrite(folder):
+def _refuse_snapshot_overwrite(folder):
+    """Raise an error if `folder` holds a snapshot (#24)."""
     if is_snapshot(folder):
         raise FileExistsError(
             f"{folder} holds a snapshot, which must not be overwritten")
@@ -105,7 +106,7 @@ class FiveSafesCrate(ROCrate):
 
     def write(self, base_path):
         """Write the crate, but never over an existing snapshot (#24)."""
-        refuse_snapshot_overwrite(base_path)
+        _refuse_snapshot_overwrite(base_path)
         super().write(base_path)
 
     def safe_write(self, base_path):
@@ -116,7 +117,7 @@ class FiveSafesCrate(ROCrate):
         """
         folder = Path(base_path)  # accepts a string or a Path
         self._check_output_folder(folder)
-        refuse_snapshot_overwrite(folder)
+        _refuse_snapshot_overwrite(folder)
         folder.parent.mkdir(parents=True, exist_ok=True)
 
         # 1. Write to a new folder next to the output, so the final move is a
