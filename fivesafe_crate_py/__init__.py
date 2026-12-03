@@ -8,7 +8,12 @@ DEFAULT_ROCRATE_VERSION = '1.2'
 
 
 def _as_id(value):
-    """Return a link as its id text (from an entity, {"@id": ...} or text)."""
+    """Return a link as its id text (from an entity, {"@id": ...} or text).
+
+    A list of links becomes a list of id texts.
+    """
+    if isinstance(value, list):
+        return [_as_id(v) for v in value]
     if isinstance(value, Entity):
         return value.id
     if isinstance(value, dict) and "@id" in value:
