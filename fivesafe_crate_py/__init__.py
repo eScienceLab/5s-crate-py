@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import shutil
@@ -7,6 +8,7 @@ from pathlib import Path
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
+from rocrate.utils import iso_now, Mode
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +70,12 @@ class FiveSafesCrate(ROCrate):
         if identifier:
             self.identifier = {"@id":identifier}
 
+        if self.mode == Mode.CREATE:
+            del self.root_dataset["datePublished"]
+            self.root_dataset["dateCreated"] = iso_now()
+
+        self._original = copy.deepcopy(self.__dict__)
+
 
     @property
     def recordIdentifier(self):
@@ -104,9 +112,20 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
+    def _update_timestamps(self):
+        if self.mode == Mode.CREATE:
+            self.datePublished = iso_now()
+        else:
+            current = {k: v for k, v in self.__dict__.items() if k != "_original"}
+            if current != self._original:
+                self.root_dataset["dateModified"] = iso_now()
+        if self.root_dataset.get('version') is not None and "dateModified" in self.root_dataset:
+            del self.root_dataset["dateModified"]
+
     def write(self, base_path):
         """Write the crate, but never over an existing snapshot (#24)."""
         _refuse_snapshot_overwrite(base_path)
+        self._update_timestamps()
         super().write(base_path)
 
     def safe_write(self, base_path):
