@@ -1,6 +1,13 @@
+import logging
+import shutil
+import tempfile
+from pathlib import Path
+
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
@@ -72,3 +79,49 @@ class FiveSafesCrate(ROCrate):
 
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
+
+    def safe_write(self, folder):
+        """Write the crate to `folder`, leaving `folder` as it was if saving fails.
+
+        The crate is written to a new folder first. Only once that has worked
+        is the old folder moved aside and the new one moved into place.
+        """
+        folder = Path(folder)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+
+        # 1. Write to a new folder next to the output, so the final move is a
+        #    rename on the same disk, not a copy.
+        new = Path(tempfile.mkdtemp(dir=folder.parent,
+                                    prefix=f".{folder.name}.new-"))
+        backup = None
+        try:
+            self.write(new)
+
+            # 2. Only back up a folder that is really there. (An empty backup
+            #    "restored" after a failure would wipe the real folder.)
+            if folder.exists():
+                backup = Path(tempfile.mkdtemp(dir=folder.parent,
+                                               prefix=f".{folder.name}.old-"))
+                backup.rmdir()  # only the unique name is needed
+                folder.rename(backup)
+
+            # 3. Put the new folder in place. Only this step needs undoing.
+            try:
+                new.rename(folder)
+            except OSError:
+                if backup is not None:
+                    backup.rename(folder)
+                    backup = None
+                raise
+        finally:
+            # 4. The new folder is still here only if it was not used.
+            if new.exists():
+                shutil.rmtree(new, ignore_errors=True)
+
+        # Everything worked; the old version is no longer needed.
+        if backup is not None:
+            try:
+                shutil.rmtree(backup)
+            except OSError as exc:
+                logger.warning("Saved, but the old version could not be "
+                               "removed from %s: %s", backup, exc)
