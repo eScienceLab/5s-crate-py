@@ -58,3 +58,14 @@ def test_previous_version_is_text_when_its_entity_is_in_the_crate():
     crate.add(ContextEntity(crate, V1, properties={"@type": "Dataset"}))
     crate.previousVersion = {"@id": V1}
     assert crate.previousVersion == V1
+
+
+def test_identifier_list_is_list_of_text(tmp_path):
+    """The spec allows several identifiers, e.g. the record URL and a UUID."""
+    uuid = "urn:uuid:b8e5f3a2-1c74-4d09-a6bf-53e92d78c410"
+    crate = FiveSafesCrate(root_dataset_id=V2, record_identifier=RECORD)
+    crate.identifier = [{"@id": V2}, {"@id": uuid}]
+    assert crate.identifier == [V2, uuid]
+
+    crate.write(tmp_path / "crate")
+    assert FiveSafesCrate(tmp_path / "crate").identifier == [V2, uuid]
