@@ -7,13 +7,13 @@ DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
 
 
-def _as_id(value):
-    """Return a link as its id text (from an entity, {"@id": ...} or text).
+def _link_as_text(value):
+    """Return the address a link points to, as text.
 
-    A list of links becomes a list of id texts.
+    Works for an entity, {"@id": ...} or text. A list of links gives a list.
     """
     if isinstance(value, list):
-        return [_as_id(v) for v in value]
+        return [_link_as_text(v) for v in value]
     if isinstance(value, Entity):
         return value.id
     if isinstance(value, dict) and "@id" in value:
@@ -55,7 +55,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def recordIdentifier(self):
-        return _as_id(self.root_dataset.get('dct:isVersionOf'))
+        return _link_as_text(self.root_dataset.get('dct:isVersionOf'))
 
     @recordIdentifier.setter
     def recordIdentifier(self, value):
@@ -63,7 +63,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def identifier(self):
-        return _as_id(self.root_dataset.get('identifier'))
+        return _link_as_text(self.root_dataset.get('identifier'))
 
     @identifier.setter
     def identifier(self, value):
@@ -79,7 +79,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def previousVersion(self):
-        return _as_id(self.root_dataset.get('pav:previousVersion'))
+        return _link_as_text(self.root_dataset.get('pav:previousVersion'))
 
     @previousVersion.setter
     def previousVersion(self, value):
