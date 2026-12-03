@@ -1,18 +1,20 @@
 # Install the library and run the tests on each supported Python version.
 # Based on ro-crate-py's workflow (Linux only; no flake8 yet, see #21).
 
-name: Python package
+name: Run Tests
 
 on:
   push:
     branches:
       - main
+      - development
   pull_request:
     branches:
       - main
+      - development
 
 jobs:
-  build:
+  test:
     strategy:
       matrix:
         python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
