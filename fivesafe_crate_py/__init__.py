@@ -1,9 +1,24 @@
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
+from rocrate.model.entity import Entity
 from rocrate.model.person import Person
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
+
+
+def _link_as_text(value):
+    """Return the address a link points to, as text.
+
+    Works for an entity, {"@id": ...} or text. A list of links gives a list.
+    """
+    if isinstance(value, list):
+        return [_link_as_text(v) for v in value]
+    if isinstance(value, Entity):
+        return value.id
+    if isinstance(value, dict) and "@id" in value:
+        return value["@id"]
+    return value
 
 
 class FiveSafesCrate(ROCrate):
@@ -40,7 +55,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def recordIdentifier(self):
-        self.root_dataset.get('dct:isVersionOf')
+        return _link_as_text(self.root_dataset.get('dct:isVersionOf'))
 
     @recordIdentifier.setter
     def recordIdentifier(self, value):
@@ -48,7 +63,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def identifier(self):
-        self.root_dataset.get('identifier')
+        return _link_as_text(self.root_dataset.get('identifier'))
 
     @identifier.setter
     def identifier(self, value):
@@ -56,17 +71,17 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def currentVersion(self):
-        self.root_dataset.get('version')
+        return self.root_dataset.get('version')
 
-    @recordIdentifier.setter
+    @currentVersion.setter
     def currentVersion(self, value):
         self.root_dataset['version'] = value
 
     @property
     def previousVersion(self):
-        self.root_dataset.get('version')
+        return _link_as_text(self.root_dataset.get('pav:previousVersion'))
 
-    @recordIdentifier.setter
+    @previousVersion.setter
     def previousVersion(self, value):
         self.root_dataset['pav:previousVersion'] = value
 
