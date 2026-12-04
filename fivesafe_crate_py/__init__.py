@@ -1,9 +1,14 @@
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
+from rocrate.utils import as_list
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
+PROCESS_TYPES = [
+    'AskAction', 'CreateAction', 'Action', 'AssessAction', 'AuthorizeAction',
+    'RejectAction', 'CancelAction', 'UpdateAction', 'SendAction', 'ReceiveAction'
+]
 
 
 class FiveSafesCrate(ROCrate):
@@ -72,3 +77,14 @@ class FiveSafesCrate(ROCrate):
 
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
+
+    def get_processes(self):
+        return [e for e in self.get_by_type('prov:Activity') 
+                if e in as_list(self.root_dataset.get('mentions', []))
+                and sum(t in PROCESS_TYPES for t in as_list(e.type)) == 1]
+
+    def get_assets(self):
+        pass
+
+    def get_contexts(self):
+        pass
