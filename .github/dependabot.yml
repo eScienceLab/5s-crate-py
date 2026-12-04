@@ -1,0 +1,14 @@
+# Check weekly for updates to Python packages and GitHub Actions.
+# Based on UoMResearchIT/Python-CLI-Template.
+
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: "weekly"

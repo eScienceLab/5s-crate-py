@@ -1,0 +1,27 @@
+name: Epic
+description: A large body of work that takes more than one sprint, made up of smaller issues added as sub-issues.
+type: Epic
+body:
+  - type: markdown
+    attributes:
+      value: >
+        An Epic groups related user stories, tasks and bugs.
+        Once it's created, add the work itself as sub-issues.
+        Epics aren't planned into sprints and don't need an effort estimate.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What is the overall goal?
+      description: >
+        What should this body of work achieve, and why?
+        If it helps, write it in the user story style.
+      placeholder: >
+        As a <type of user>, I want <some goal> so that <some reason>.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How will we know it's done?
+      description: >
+        What outcome means this Epic can be closed?
