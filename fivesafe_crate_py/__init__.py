@@ -1,6 +1,7 @@
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
+from rocrate.model import Entity
 from rocrate.utils import as_list
 
 DEFAULT_VERSION = '1.0-draft'
@@ -84,7 +85,34 @@ class FiveSafesCrate(ROCrate):
                 and sum(t in PROCESS_TYPES for t in as_list(e.type)) == 1]
 
     def get_assets(self):
-        pass
+        parts = as_list(self.root_dataset.get("hasPart", []))
+        data_assets = [e for e in self.data_entities if e in parts]
+
+        abstract_assets = []
+        for p in self.get_processes():
+            entities = [e for e in as_list(p.get("object")) + as_list(p.get("result"))
+                        + as_list(p.get("instrument")) + as_list(p.get("prov:used"))
+                        if isinstance(e, Entity)]
+            abstract_assets.extend(entities)
+            assocs = [e for e in as_list(p.get("prov:qualifiedAssociation"))
+                      if isinstance(e, Entity)]
+            plans = [e for a in assocs
+                     for e in as_list(a.get("prov:hadPlan"))
+                     if isinstance(e, Entity)]
+            abstract_assets.extend(plans)
+
+        data_asset_copies = []
+        for data_entity in data_assets:
+            if "File" in as_list(data_entity.type):
+                entities = [e for e in as_list(data_entity.get("encodesCreativeWork"))
+                            if isinstance(e, Entity)]
+                data_asset_copies.extend(entities)
+            if "Dataset" in as_list(data_entity.type):
+                entities = [e for e in as_list(data_entity.get("exampleOfWork"))
+                            if isinstance(e, Entity)]
+                data_asset_copies.extend(entities)
+
+        return list(set(data_assets + abstract_assets + data_asset_copies))
 
     def get_contexts(self):
         pass
