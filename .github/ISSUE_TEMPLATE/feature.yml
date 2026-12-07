@@ -1,7 +1,7 @@
-name: User Story
+name: Feature
 description: >
   A request for the software to do something that it did not previously do, written from the point of view of the person who needs it.
-type: User Story
+type: Feature
 body:
   - type: markdown
     attributes:
