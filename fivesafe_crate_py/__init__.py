@@ -7,13 +7,17 @@ DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
 
 
-def _link_as_text(value):
+def link_as_text(value):
     """Return the address a link points to, as text.
+
+    Property getters return the stored value, as in ro-crate-py. A link to an
+    entity in the crate comes back as that entity, e.g. ``identifier`` usually
+    gives the root dataset. Use this to get its address instead.
 
     Works for an entity, {"@id": ...} or text. A list of links gives a list.
     """
     if isinstance(value, list):
-        return [_link_as_text(v) for v in value]
+        return [link_as_text(v) for v in value]
     if isinstance(value, Entity):
         return value.id
     if isinstance(value, dict) and "@id" in value:
@@ -55,7 +59,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def recordIdentifier(self):
-        return _link_as_text(self.root_dataset.get('dct:isVersionOf'))
+        return self.root_dataset.get('dct:isVersionOf')
 
     @recordIdentifier.setter
     def recordIdentifier(self, value):
@@ -63,7 +67,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def identifier(self):
-        return _link_as_text(self.root_dataset.get('identifier'))
+        return self.root_dataset.get('identifier')
 
     @identifier.setter
     def identifier(self, value):
@@ -79,7 +83,7 @@ class FiveSafesCrate(ROCrate):
 
     @property
     def previousVersion(self):
-        return _link_as_text(self.root_dataset.get('pav:previousVersion'))
+        return self.root_dataset.get('pav:previousVersion')
 
     @previousVersion.setter
     def previousVersion(self, value):
