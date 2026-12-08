@@ -5,13 +5,13 @@ from pathlib import Path
 
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
+from rocrate.model.metadata import BASENAME
 from rocrate.model.person import Person
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
-METADATA_FILE = 'ro-crate-metadata.json'
 
 
 class FiveSafesCrate(ROCrate):
@@ -89,6 +89,11 @@ class FiveSafesCrate(ROCrate):
         """
         folder = Path(base_path)  # accepts a string or a Path
         self._check_output_folder(folder)
+        backup = folder.with_name(f".{folder.name}.old")
+        if backup.exists():
+            raise FileExistsError(
+                f"{backup} is left from an earlier save; check it "
+                "and remove it before saving again")
         folder.parent.mkdir(parents=True, exist_ok=True)
 
         # 1. Write to a new folder next to the output, so the final move is a
@@ -101,14 +106,9 @@ class FiveSafesCrate(ROCrate):
             shutil.rmtree(new, ignore_errors=True)
             raise
 
-        # 2. Move the old folder aside, if there is one. (Only a folder that
-        #    is really there: "restoring" an empty backup would wipe it.)
-        backup = None
+        # 2. Move the old folder aside, if there is one.
         if folder.exists():
             try:
-                backup = Path(tempfile.mkdtemp(dir=folder.parent,
-                                               prefix=f".{folder.name}.old-"))
-                backup.rmdir()  # only the unique name is needed
                 folder.rename(backup)
             except OSError:
                 shutil.rmtree(new, ignore_errors=True)
@@ -118,13 +118,13 @@ class FiveSafesCrate(ROCrate):
         try:
             new.rename(folder)
         except OSError:
-            if backup is not None:
+            if backup.exists():
                 backup.rename(folder)
             shutil.rmtree(new, ignore_errors=True)
             raise
 
         # 4. Everything worked; the old version is no longer needed.
-        if backup is not None:
+        if backup.exists():
             try:
                 shutil.rmtree(backup)
             except OSError as exc:
@@ -136,11 +136,11 @@ class FiveSafesCrate(ROCrate):
         if folder.name in ("", ".", ".."):
             raise ValueError(
                 f"{folder} is not allowed; give the crate's folder by name")
-        if folder.is_file() or folder.name == METADATA_FILE:
+        if folder.is_file() or folder.name == BASENAME:
             raise NotADirectoryError(
                 f"{folder} should be the crate's folder, not a file")
         if (folder.is_dir() and any(folder.iterdir())
-                and not (folder / METADATA_FILE).exists()):
+                and not (folder / BASENAME).exists()):
             raise FileExistsError(
                 f"{folder} has files but is not a crate; saving would "
                 "delete them")
