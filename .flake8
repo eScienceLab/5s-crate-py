@@ -1,0 +1,14 @@
+# flake8 settings from UoMResearchIT/Python-CLI-Template,
+# plus .venv so a local run skips installed packages.
+
+[flake8]
+extend-ignore = E203
+exclude =
+    .git,
+    .venv,
+    __pycache__,
+    old,
+    build,
+    dist,
+max-complexity = 10
+max-line-length = 120
