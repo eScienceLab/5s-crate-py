@@ -143,7 +143,7 @@ def test_old_version_not_removed_still_saves(output, existing_crate,
     real_rmtree = shutil.rmtree
 
     def rmtree(path, *args, **kwargs):
-        if Path(path).name.startswith(".out.old-"):
+        if Path(path).name == ".out.old":
             raise OSError("in use")
         return real_rmtree(path, *args, **kwargs)
 
@@ -154,8 +154,22 @@ def test_old_version_not_removed_still_saves(output, existing_crate,
 
     assert FiveSafesCrate(output).root_dataset["name"] == "New"
     assert "could not be removed" in caplog.text
-    old = [p for p in output.parent.iterdir() if p.name.startswith(".out.old-")]
-    assert len(old) == 1, "the old version is kept and reported, not lost"
+    assert (output.parent / ".out.old").is_dir(), \
+        "the old version is kept and reported, not lost"
+
+
+def test_backup_left_from_earlier_save_refused(output, existing_crate):
+    """A leftover backup may be the only good copy, so stop, don't replace."""
+    leftover = output.parent / ".out.old"
+    leftover.mkdir()
+    (leftover / "ro-crate-metadata.json").write_text("older version")
+
+    with pytest.raises(FileExistsError, match="earlier save"):
+        FiveSafesCrate().safe_write(output)
+
+    assert snapshot(output) == existing_crate
+    assert snapshot(leftover) == {"ro-crate-metadata.json": b"older version"}
+    assert leftovers(output) == [".out.old"]
 
 
 # --- given the metadata file instead of the folder ---------------------------
@@ -180,7 +194,7 @@ def test_moving_old_folder_aside_fails_nothing_changed(output, existing_crate,
     real_rename = Path.rename
 
     def rename(self_path, target):
-        if Path(target).name.startswith(".out.old-"):
+        if Path(target).name == ".out.old":
             raise OSError("in use")
         return real_rename(self_path, target)
 

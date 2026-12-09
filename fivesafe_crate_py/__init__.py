@@ -3,10 +3,12 @@ import json
 import logging
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 
 from rocrate.rocrate import ROCrate
 from rocrate.model.contextentity import ContextEntity
+from rocrate.model.metadata import BASENAME
 from rocrate.model.person import Person
 from rocrate.utils import iso_now, Mode
 
@@ -14,29 +16,41 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
-METADATA_FILE = 'ro-crate-metadata.json'
 
 
-def is_snapshot(folder):
-    """True if `folder` holds a crate whose root has a `version`.
+def is_snapshot(location):
+    """True if `location` holds a crate whose root has a `version`.
 
+    `location` can be a crate folder, a crate zip or a detached metadata file.
     The spec says a working record must not have `version` and every
     snapshot must, so this is how the two are told apart.
     """
-    path = Path(folder) / METADATA_FILE
-    if not path.exists():
+    path = Path(location)
+    if path.is_dir():
+        metadata = path / BASENAME
+        if not metadata.exists():
+            return False
+        text = metadata.read_bytes()
+    elif zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as zf:
+            if BASENAME not in zf.namelist():
+                return False
+            text = zf.read(BASENAME)
+    elif path.is_file():
+        text = path.read_bytes()
+    else:
         return False
-    graph = json.loads(path.read_text())["@graph"]
+    graph = json.loads(text)["@graph"]
     entities = {e["@id"]: e for e in graph}
-    root_id = entities[METADATA_FILE]["about"]["@id"]
+    root_id = entities[BASENAME]["about"]["@id"]
     return "version" in entities[root_id]
 
 
-def _refuse_snapshot_overwrite(folder):
-    """Raise an error if `folder` holds a snapshot (#24)."""
-    if is_snapshot(folder):
+def _refuse_snapshot_overwrite(path):
+    """Raise an error if `path` holds a snapshot (#24)."""
+    if is_snapshot(path):
         raise FileExistsError(
-            f"{folder} holds a snapshot, which must not be overwritten")
+            f"{path} holds a snapshot, which must not be overwritten")
 
 
 class FiveSafesCrate(ROCrate):
@@ -128,6 +142,16 @@ class FiveSafesCrate(ROCrate):
         self._update_timestamps()
         super().write(base_path)
 
+    def write_zip(self, out_path):
+        """Write the crate as a zip, but never over a snapshot (#24)."""
+        _refuse_snapshot_overwrite(out_path)
+        return super().write_zip(out_path)
+
+    def write_detached(self, metadata_path):
+        """Write only the metadata file, but never over a snapshot (#24)."""
+        _refuse_snapshot_overwrite(metadata_path)
+        super().write_detached(metadata_path)
+
     def safe_write(self, base_path):
         """Save the crate to `base_path`, leaving it as it was on failure.
 
@@ -137,6 +161,11 @@ class FiveSafesCrate(ROCrate):
         folder = Path(base_path)  # accepts a string or a Path
         self._check_output_folder(folder)
         _refuse_snapshot_overwrite(folder)
+        backup = folder.with_name(f".{folder.name}.old")
+        if backup.exists():
+            raise FileExistsError(
+                f"{backup} is left from an earlier save; check it "
+                "and remove it before saving again")
         folder.parent.mkdir(parents=True, exist_ok=True)
 
         # 1. Write to a new folder next to the output, so the final move is a
@@ -149,14 +178,9 @@ class FiveSafesCrate(ROCrate):
             shutil.rmtree(new, ignore_errors=True)
             raise
 
-        # 2. Move the old folder aside, if there is one. (Only a folder that
-        #    is really there: "restoring" an empty backup would wipe it.)
-        backup = None
+        # 2. Move the old folder aside, if there is one.
         if folder.exists():
             try:
-                backup = Path(tempfile.mkdtemp(dir=folder.parent,
-                                               prefix=f".{folder.name}.old-"))
-                backup.rmdir()  # only the unique name is needed
                 folder.rename(backup)
             except OSError:
                 shutil.rmtree(new, ignore_errors=True)
@@ -166,13 +190,13 @@ class FiveSafesCrate(ROCrate):
         try:
             new.rename(folder)
         except OSError:
-            if backup is not None:
+            if backup.exists():
                 backup.rename(folder)
             shutil.rmtree(new, ignore_errors=True)
             raise
 
         # 4. Everything worked; the old version is no longer needed.
-        if backup is not None:
+        if backup.exists():
             try:
                 shutil.rmtree(backup)
             except OSError as exc:
@@ -184,11 +208,11 @@ class FiveSafesCrate(ROCrate):
         if folder.name in ("", ".", ".."):
             raise ValueError(
                 f"{folder} is not allowed; give the crate's folder by name")
-        if folder.is_file() or folder.name == METADATA_FILE:
+        if folder.is_file() or folder.name == BASENAME:
             raise NotADirectoryError(
                 f"{folder} should be the crate's folder, not a file")
         if (folder.is_dir() and any(folder.iterdir())
-                and not (folder / METADATA_FILE).exists()):
+                and not (folder / BASENAME).exists()):
             raise FileExistsError(
                 f"{folder} has files but is not a crate; saving would "
                 "delete them")

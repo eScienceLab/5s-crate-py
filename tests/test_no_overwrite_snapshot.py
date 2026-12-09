@@ -2,6 +2,7 @@
 
 A snapshot is a crate whose root has `version`; a working record has none.
 """
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -113,3 +114,57 @@ def test_unreadable_metadata_is_not_overwritten(output, save):
         getattr(FiveSafesCrate(), save)(output)
 
     assert metadata.read_text() == "not json"
+
+
+# --- zip and detached crates -------------------------------------------------
+
+SAVES = {"write_zip": "out.zip",
+         "write_detached": "out-ro-crate-metadata.json"}
+
+
+def save_as(save, path, version=None):
+    crate = FiveSafesCrate()
+    if version is not None:
+        crate.root_dataset["version"] = version
+    getattr(crate, save)(path)
+    return Path(path).read_bytes()
+
+
+def read_metadata(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as zf:
+            return zf.read("ro-crate-metadata.json")
+    return Path(path).read_bytes()
+
+
+@pytest.mark.parametrize("save", SAVES)
+def test_zip_or_detached_snapshot_not_overwritten(tmp_path, save):
+    path = tmp_path / SAVES[save]
+    before = save_as(save, path, version=1)
+    assert is_snapshot(path)
+
+    with pytest.raises(FileExistsError, match="snapshot"):
+        getattr(FiveSafesCrate(), save)(path)
+
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("save", SAVES)
+def test_zip_or_detached_working_record_can_be_overwritten(tmp_path, save):
+    path = tmp_path / SAVES[save]
+    save_as(save, path)
+    assert not is_snapshot(path)
+
+    crate = FiveSafesCrate()
+    crate.root_dataset["name"] = "New"
+    getattr(crate, save)(path)
+
+    assert b'"New"' in read_metadata(path)
+
+
+def test_zip_that_is_not_a_crate_is_not_snapshot(tmp_path):
+    path = tmp_path / "other.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("notes.txt", "hello")
+
+    assert not is_snapshot(path)
