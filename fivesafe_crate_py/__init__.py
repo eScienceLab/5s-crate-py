@@ -127,7 +127,7 @@ class FiveSafesCrate(ROCrate):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
     def _update_timestamps(self):
-        if self.mode == Mode.CREATE:
+        if self.datePublished is None:
             self.datePublished = iso_now()
         else:
             current = {k: v for k, v in self.__dict__.items() if k != "_original"}
