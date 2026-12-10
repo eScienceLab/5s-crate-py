@@ -79,6 +79,15 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
+    def get_from_entity(self, entity, names=[]):
+        names = names or entity.properties().keys()
+
+        return [
+            e for name in names
+            for e in as_list(entity.get(name))
+            if isinstance(e, Entity)
+        ]
+
     def get_processes(self):
         return [e for e in self.get_by_type('prov:Activity') 
                 if e in as_list(self.root_dataset.get('mentions', []))
@@ -89,30 +98,23 @@ class FiveSafesCrate(ROCrate):
         data_assets = [e for e in self.data_entities if e in parts]
 
         abstract_assets = []
-        for p in self.get_processes():
-            entities = [e for e in as_list(p.get("object")) + as_list(p.get("result"))
-                        + as_list(p.get("instrument")) + as_list(p.get("prov:used"))
-                        if isinstance(e, Entity)]
+        for process in self.get_processes():
+            entities = self.get_from_entity(process, ["object", "result", "instrument", "prov:used"])
             abstract_assets.extend(entities)
-            assocs = [e for e in as_list(p.get("prov:qualifiedAssociation"))
-                      if isinstance(e, Entity)]
-            plans = [e for a in assocs
-                     for e in as_list(a.get("prov:hadPlan"))
-                     if isinstance(e, Entity)]
+            assocs = self.get_from_entity(process, ["prov:qualifiedAssociation"])
+            plans = [e for a in assocs for e in self.get_from_entity(a, ["prov:hadPlan"])]
             abstract_assets.extend(plans)
 
-        data_asset_copies = []
+        packaged_copies = []
         for data_entity in data_assets:
             if "File" in as_list(data_entity.type):
-                entities = [e for e in as_list(data_entity.get("encodesCreativeWork"))
-                            if isinstance(e, Entity)]
-                data_asset_copies.extend(entities)
+                entities = self.get_from_entity(data_entity, ["encodesCreativeWork"]) 
+                packaged_copies.extend(entities)
             if "Dataset" in as_list(data_entity.type):
-                entities = [e for e in as_list(data_entity.get("exampleOfWork"))
-                            if isinstance(e, Entity)]
-                data_asset_copies.extend(entities)
+                entities = self.get_from_entity(data_entity, ["exampleOfWork"])
+                packaged_copies.extend(entities)
 
-        return list(set(data_assets + abstract_assets + data_asset_copies))
+        return list(set(data_assets + abstract_assets + packaged_copies))
 
     def get_contexts(self):
         pass
