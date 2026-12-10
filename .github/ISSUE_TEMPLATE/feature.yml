@@ -1,0 +1,42 @@
+name: Feature
+description: >
+  A request for the software to do something that it did not previously do, written from the point of view of the person who needs it.
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thank you for making a suggestion of something new we should do.
+        Usually, the more detail you can provide about what you think we should do, the easier it is to implement.
+  - type: textarea
+    id: requested-feature
+    attributes:
+      label: What are you asking for
+      description: >
+        Please describe what you want, who it is for, and why they need it.
+      placeholder: >
+        As a <type of user>, I want <some goal> so that <some reason>.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: >
+        What should the software do once this is finished?
+        Describe the end result you're looking for, not just what it will let you do.
+        Where you can, write each point as "When _something happens_, then _what should happen_".
+        A rough idea is fine for now; it can be refined later.
+      placeholder: |
+        - [ ] When <a situation or something the user does>, then <what should happen>.
+        - [ ] When <another situation>, then <the expected result>.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: What version of our software are you running?
+      placeholder: "I don't know..."
+      description: >
+        It can really help if you let us know what version of our software you are using.
+        Sometimes, features may already exist in later versions and all that is needed is an update, but this will let us know for sure.
