@@ -121,16 +121,21 @@ def test_get_assets_from_associations_of_processes(mock_crate):
     assert mock_crate.get_assets()[0] == plan
 
 
-def test_get_assets_from_copies(mock_crate):
-    asset = mock_crate.add_dataset("https://tre72.example.org/activities/A123/assets/count/v1")
-    mock_crate.add_jsonld({
+def test_get_assets_from_identified_assets(mock_crate):
+    data_copy = mock_crate.add_jsonld({
+        "@id": "https://tre72.example.org/activities/A123/assets/count/v1",
+        "@type": "Dataset",
+    })
+    data = mock_crate.add_file("outputs/count-v1.csv", properties={
         "@id": "outputs/count-v1.csv",
         "@type": ["File", "DataDownload"],
         "encodingFormat": "text/csv",
-        "encodesCreativeWork": {
-            "@id": "https://tre72.example.org/activities/A123/assets/count/v1"
-        }
+        "encodesCreativeWork": data_copy
     })
 
-    assert len(mock_crate.get_assets()) == 1
-    assert mock_crate.get_assets()[0] == asset
+    parts = mock_crate.root_dataset.get("hasPart")
+    assets = mock_crate.get_assets()
+
+    assert len(parts) == 1 and data in parts
+    assert len(assets) == 2
+    assert data_copy in assets and data in assets
