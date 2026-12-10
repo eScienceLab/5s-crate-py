@@ -48,9 +48,11 @@ crate.add_person_from_prov(user_provenance)
 To add a packaged copy of a pre-existing data asset represented by an absolute IRI:
 
 ```python
+asset_id = "https://tre72.example.org/activities/A123/assets/count/v1"
+crate.add_file(asset_id)  # the asset, by reference (no payload)
 crate.add_packaged_copy(
     "count.csv",
-    "https://tre72.example.org/activities/A123/assets/count/v1",
+    asset_id,
     dest_path="outputs/count-v1.csv"
 )
 ```

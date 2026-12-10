@@ -2,8 +2,6 @@ import json
 
 import pytest
 
-from rocrate.model.contextentity import ContextEntity
-
 from fivesafe_crate_py import FiveSafesCrate
 
 ASSET = "https://tre72.example.org/activities/A123/assets/count/v1"
@@ -12,8 +10,9 @@ ASSET = "https://tre72.example.org/activities/A123/assets/count/v1"
 @pytest.fixture
 def crate():
     c = FiveSafesCrate()
-    c.add(ContextEntity(c, ASSET, properties={
-        "@type": "Dataset", "name": "Cohort count result, version 1"}))
+    # The asset is known only by its IRI, so it is added by reference,
+    # which also lists it in the root's hasPart (as the spec requires).
+    c.add_file(ASSET, properties={"name": "Cohort count result, version 1"})
     return c
 
 
@@ -36,6 +35,7 @@ def test_file_copy_uses_encodesCreativeWork(crate, tmp_path):
     assert copy["encodingFormat"] == "text/csv"
     assert "prov:wasDerivedFrom" not in copy
     assert ASSET in graph  # original entity is kept, separately
+    assert {"@id": ASSET} in graph[crate.root_dataset.id]["hasPart"]
     assert (tmp_path / "out" / "outputs" / "count-v1.csv").exists()
 
 
