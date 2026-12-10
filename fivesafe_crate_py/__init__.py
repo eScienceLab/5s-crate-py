@@ -135,20 +135,36 @@ class FiveSafesCrate(ROCrate):
     def _has_changed(self):
         return self._get_current_state() != self._original
 
-    def _set_date_published(self):
-        if self.datePublished is None:
-            self.datePublished = iso_now()
-
     def _set_date_modified(self):
-        if self.datePublished is not None and self._has_changed():
+        """
+        Set the dateModified property to the current time when a working record has been modified.
+        """
+
+        if not self.is_snapshot() and self.datePublished is not None and self._has_changed():
             self.root_dataset["dateModified"] = iso_now()
 
+    def _set_date_published(self):
+        """
+        Set the datePublished property to the current time if this crate is a
+        snapshot or the first working record.
+
+        Note that multiple calls of `write()`, `write_zip()` or `write_detached()`, could
+        lead to copies of a snapshot (same version number) with different `datePublished`.
+        """
+
+        if self.is_snapshot() or self.datePublished is None:
+            self.datePublished = iso_now()
+
     def _remove_date_modified_for_snapshot(self):
+        """
+        Remove the dateModified property if this crate is a snapshot.
+        """
+
         if self.is_snapshot() and "dateModified" in self.root_dataset:
             del self.root_dataset["dateModified"]
 
     def _prepare_timestamps_for_write(self):
-        self._set_date_modified()
+        self._set_date_modified()  # Set dateModified first as datePublished is checked
         self._set_date_published()
         self._remove_date_modified_for_snapshot()
 
