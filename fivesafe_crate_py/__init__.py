@@ -116,5 +116,27 @@ class FiveSafesCrate(ROCrate):
 
         return list(set(data_assets + abstract_assets + packaged_copies))
 
-    def get_contexts(self):
-        pass
+    def get_contexts(self, extra_entities=False):
+        processes = self.get_processes()
+
+        people = self.get_by_type("Person")
+        orgs = self.get_by_type("Organization")
+        locations = []
+        agreements = []  # TODO
+        credentials = [e for p in people for e in self.get_from_entity(p, ["hasCredential"])]
+
+        for process in processes:
+            locs = self.get_from_entity(process, ["prov:atLocation"])
+            locations.extend(locs)
+            if "AuthorizeAction" in as_list(process.type):
+                creds = self.get_from_entity(process, ["result"])
+                credentials.extend(creds)
+            
+        locations = [e for e in locations if e in self.get_by_type("prov:Location")]
+        credentials = [e for e in credentials if e in self.get_by_type("EducationalOccupationalCredential")]
+
+        contexts = list(set(people + orgs + locations + agreements + credentials))
+        if extra_entities:
+            excluded = self.get_assets() + processes + contexts + self.default_entities
+            contexts = contexts + [e for e in self.get_entities() if e not in excluded]
+        return contexts
