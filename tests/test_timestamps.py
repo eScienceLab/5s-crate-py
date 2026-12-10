@@ -87,7 +87,7 @@ def test_update_working_record(tmp_path, mock_date):
     assert saved_crate["@graph"][1]["dateModified"] == mock_date.iso_now
 
 
-def test_save_new_crate_twice(tmp_path, mock_date):
+def test_resave_new_working_record(tmp_path, mock_date):
     output = tmp_path / "out"
     crate = FiveSafesCrate(root_dataset_id="https://tre72.example.org/activities/A123/current")
     crate.write(output)
@@ -103,7 +103,25 @@ def test_save_new_crate_twice(tmp_path, mock_date):
     assert saved_crate["@graph"][1].get("dateModified") is None
 
 
-def test_resave_working_record(tmp_path, mock_date):
+def test_resave_new_snapshot(tmp_path, mock_date):
+    output = tmp_path / "out1"
+    crate = FiveSafesCrate(root_dataset_id="https://tre72.example.org/activities/A123/versions/1")
+    crate.root_dataset["version"] = 1
+    crate.write(output)
+
+    initial_iso_now = mock_date.iso_now
+    mock_date.iso_now = datetime(2026, 12, 5, 0, 0, tzinfo=timezone.utc).isoformat()
+
+    output = tmp_path / "out2"
+    crate.write(output)
+    saved_crate = json.loads((output / "ro-crate-metadata.json").read_text())
+
+    assert saved_crate["@graph"][1]["dateCreated"] == initial_iso_now
+    assert saved_crate["@graph"][1]["datePublished"] == mock_date.iso_now
+    assert saved_crate["@graph"][1].get("dateModified") is None
+
+
+def test_save_unchanged_working_record(tmp_path, mock_date):
     output = tmp_path / "out"
     crate = FiveSafesCrate(root_dataset_id="https://tre72.example.org/activities/A123/current")
     crate.write(output)
