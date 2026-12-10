@@ -126,11 +126,14 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
+    def _get_current_state(self):
+        return {k: v for k, v in self.__dict__.items() if k != "_original"}
+
     def _update_timestamps(self):
         if self.datePublished is None:
             self.datePublished = iso_now()
         else:
-            current = {k: v for k, v in self.__dict__.items() if k != "_original"}
+            current = self._get_current_state()
             if current != self._original:
                 self.root_dataset["dateModified"] = iso_now()
         if self.root_dataset.get('version') is not None and "dateModified" in self.root_dataset:
@@ -141,16 +144,22 @@ class FiveSafesCrate(ROCrate):
         _refuse_snapshot_overwrite(base_path)
         self._update_timestamps()
         super().write(base_path)
+        self._original = copy.deepcopy(self._get_current_state())
 
     def write_zip(self, out_path):
         """Write the crate as a zip, but never over a snapshot (#24)."""
         _refuse_snapshot_overwrite(out_path)
-        return super().write_zip(out_path)
+        self._update_timestamps()
+        out_path = super().write_zip(out_path)
+        self._original = copy.deepcopy(self._get_current_state())
+        return out_path
 
     def write_detached(self, metadata_path):
         """Write only the metadata file, but never over a snapshot (#24)."""
         _refuse_snapshot_overwrite(metadata_path)
+        self._update_timestamps()
         super().write_detached(metadata_path)
+        self._original = copy.deepcopy(self._get_current_state())
 
     def safe_write(self, base_path):
         """Save the crate to `base_path`, leaving it as it was on failure.
