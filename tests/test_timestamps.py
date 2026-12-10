@@ -3,6 +3,7 @@ import pytest
 
 from datetime import datetime, timezone
 from fivesafe_crate_py import FiveSafesCrate
+from zipfile import ZipFile
 
 
 @pytest.fixture
@@ -31,6 +32,31 @@ def test_save_new_working_record_or_snapshot(tmp_path, mock_date):
     crate.write(output)
     saved_crate = json.loads((output / "ro-crate-metadata.json").read_text())
 
+    assert saved_crate["@graph"][1]["dateCreated"] == mock_date.iso_now
+    assert saved_crate["@graph"][1]["datePublished"] == mock_date.iso_now
+    assert saved_crate["@graph"][1].get("dateModified") is None
+
+
+def test_save_new_crate_zip(tmp_path, mock_date):
+    output = tmp_path / "out.zip"
+    crate = FiveSafesCrate(root_dataset_id="https://tre72.example.org/activities/A123/current")
+
+    crate.write_zip(output)
+    with ZipFile(output) as zf:
+        saved_crate = json.loads(zf.read("ro-crate-metadata.json"))
+
+    assert saved_crate["@graph"][1]["dateCreated"] == mock_date.iso_now
+    assert saved_crate["@graph"][1]["datePublished"] == mock_date.iso_now
+    assert saved_crate["@graph"][1].get("dateModified") is None
+
+
+def test_save_new_crate_detached(tmp_path, mock_date):
+    output = tmp_path / "out-ro-crate-metadata.json"
+    crate = FiveSafesCrate(root_dataset_id="https://tre72.example.org/activities/A123/current")
+    
+    crate.write_detached(output)
+    saved_crate = json.loads(output.read_text())
+    
     assert saved_crate["@graph"][1]["dateCreated"] == mock_date.iso_now
     assert saved_crate["@graph"][1]["datePublished"] == mock_date.iso_now
     assert saved_crate["@graph"][1].get("dateModified") is None
