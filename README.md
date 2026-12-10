@@ -45,7 +45,7 @@ user_provenance = {
 crate.add_person_from_prov(user_provenance)
 ```
 
-To add a packaged copy of an asset (the asset must already be in the crate):
+To add a packaged copy of a pre-existing data asset represented by an absolute IRI:
 
 ```python
 crate.add_packaged_copy(
