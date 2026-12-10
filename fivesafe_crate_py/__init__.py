@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from rocrate.rocrate import ROCrate
-from rocrate.utils import is_url
+from rocrate.utils import as_list, is_url
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.person import Person
 
@@ -100,9 +100,17 @@ class FiveSafesCrate(ROCrate):
                 f"{source} does not exist (packaged copies must be local)")
 
         props = dict(properties or {})
-        if "prov:wasDerivedFrom" in props:
-            raise ValueError(
-                "a packaged copy must not use prov:wasDerivedFrom")
+        # The spec only bans prov:wasDerivedFrom as the link from a copy to
+        # the asset it encodes; it may still point to a different asset.
+        for target in as_list(props.get("prov:wasDerivedFrom", [])):
+            if isinstance(target, dict):
+                target_id = target.get("@id")
+            else:
+                target_id = getattr(target, "id", target)
+            if target_id == asset.id:
+                raise ValueError(
+                    "prov:wasDerivedFrom must not point to the asset "
+                    "this is a copy of")
         if source.is_dir():
             props["exampleOfWork"] = {"@id": asset.id}
             return self.add_dataset(source, dest_path=dest_path,

@@ -79,12 +79,30 @@ def test_rejects_asset_not_in_crate(crate, tmp_path):
         crate.add_packaged_copy(src, "https://example.org/other")
 
 
-def test_rejects_wasDerivedFrom(crate, tmp_path):
+@pytest.mark.parametrize("derived", [
+    {"@id": ASSET},
+    ASSET,
+    [{"@id": "https://example.org/other"}, {"@id": ASSET}],
+])
+def test_rejects_wasDerivedFrom_to_same_asset(crate, tmp_path, derived):
     src = tmp_path / "count.csv"
     src.write_text("x")
     with pytest.raises(ValueError, match="wasDerivedFrom"):
         crate.add_packaged_copy(src, ASSET,
-                                properties={"prov:wasDerivedFrom": {"@id": ASSET}})
+                                properties={"prov:wasDerivedFrom": derived})
+
+
+def test_allows_wasDerivedFrom_to_other_asset(crate, tmp_path):
+    other = "https://tre72.example.org/activities/A123/assets/cohort/v1"
+    src = tmp_path / "count.csv"
+    src.write_text("x")
+    crate.add_packaged_copy(src, ASSET, dest_path="count.csv",
+                            properties={"prov:wasDerivedFrom": {"@id": other}})
+    graph = written_graph(crate, tmp_path / "out")
+
+    copy = graph["count.csv"]
+    assert copy["prov:wasDerivedFrom"] == {"@id": other}
+    assert copy["encodesCreativeWork"] == {"@id": ASSET}
 
 
 def test_rejects_missing_or_remote_source(crate):
