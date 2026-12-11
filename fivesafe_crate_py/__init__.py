@@ -86,18 +86,17 @@ class FiveSafesCrate(ROCrate):
                  ):
         super().__init__(source, gen_preview, init, exclude,
                          rocrate_base_version, load_subcrates, root_dataset_id)
-        
+
         self.add(ContextEntity(self, f"https://w3id.org/5s-crate/{version}",
-					properties = {
-						"@type": ["CreativeWork", "Profile"],
-						"name": "Five Safes RO-Crate profile",
-						"version": version
-					}
-                ))
+                               properties={
+                                   "@type": ["CreativeWork", "Profile"],
+                                   "name": "Five Safes RO-Crate profile",
+                                   "version": version
+                               }))
         self.root_dataset["conformsTo"] = [{"@id": f"https://w3id.org/5s-crate/{version}"}]
 
         if record_identifier:
-            self.recordIdentifier = {"@id":record_identifier}
+            self.recordIdentifier = {"@id": record_identifier}
 
         if identifier:
             self.identifier = {"@id":identifier}
@@ -136,7 +135,7 @@ class FiveSafesCrate(ROCrate):
         self.root_dataset['pav:previousVersion'] = value
 
     def add_person_from_prov(self, metadata):
-        self.add(Person(self, metadata['orcid'], properties = metadata))
+        self.add(Person(self, metadata['orcid'], properties=metadata))
 
     def write(self, base_path):
         """Write the crate, but never over an existing snapshot (#24)."""
