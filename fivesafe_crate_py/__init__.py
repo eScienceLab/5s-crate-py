@@ -1,6 +1,8 @@
+import json
 import logging
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 
 from rocrate.rocrate import ROCrate
@@ -13,6 +15,41 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
+
+
+def is_snapshot(location):
+    """True if `location` holds a crate whose root has a `version`.
+
+    `location` can be a crate folder, a crate zip or a detached metadata file.
+    The spec says a working record must not have `version` and every
+    snapshot must, so this is how the two are told apart.
+    """
+    path = Path(location)
+    if path.is_dir():
+        metadata = path / BASENAME
+        if not metadata.exists():
+            return False
+        text = metadata.read_bytes()
+    elif zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as zf:
+            if BASENAME not in zf.namelist():
+                return False
+            text = zf.read(BASENAME)
+    elif path.is_file():
+        text = path.read_bytes()
+    else:
+        return False
+    graph = json.loads(text)["@graph"]
+    entities = {e["@id"]: e for e in graph}
+    root_id = entities[BASENAME]["about"]["@id"]
+    return "version" in entities[root_id]
+
+
+def _refuse_snapshot_overwrite(path):
+    """Raise an error if `path` holds a snapshot (#24)."""
+    if is_snapshot(path):
+        raise FileExistsError(
+            f"{path} holds a snapshot, which must not be overwritten")
 
 
 class FiveSafesCrate(ROCrate):
@@ -82,6 +119,21 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
+    def write(self, base_path):
+        """Write the crate, but never over an existing snapshot (#24)."""
+        _refuse_snapshot_overwrite(base_path)
+        super().write(base_path)
+
+    def write_zip(self, out_path):
+        """Write the crate as a zip, but never over a snapshot (#24)."""
+        _refuse_snapshot_overwrite(out_path)
+        return super().write_zip(out_path)
+
+    def write_detached(self, metadata_path):
+        """Write only the metadata file, but never over a snapshot (#24)."""
+        _refuse_snapshot_overwrite(metadata_path)
+        super().write_detached(metadata_path)
+
     def safe_write(self, base_path):
         """Save the crate to `base_path`, leaving it as it was on failure.
 
@@ -90,6 +142,7 @@ class FiveSafesCrate(ROCrate):
         """
         folder = Path(base_path)  # accepts a string or a Path
         self._check_output_folder(folder)
+        _refuse_snapshot_overwrite(folder)
         backup = folder.with_name(f".{folder.name}.old")
         if backup.exists():
             raise FileExistsError(
