@@ -1,9 +1,15 @@
+import logging
+import shutil
+import tempfile
 from pathlib import Path
 
 from rocrate.rocrate import ROCrate
 from rocrate.utils import as_list, is_url
 from rocrate.model.contextentity import ContextEntity
+from rocrate.model.metadata import BASENAME
 from rocrate.model.person import Person
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_VERSION = '1.0-draft'
 DEFAULT_ROCRATE_VERSION = '1.2'
@@ -75,6 +81,76 @@ class FiveSafesCrate(ROCrate):
 
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
+
+    def safe_write(self, base_path):
+        """Save the crate to `base_path`, leaving it as it was on failure.
+
+        The crate is written to a new folder first. Only once that has worked
+        is the old folder moved aside and the new one moved into place.
+        """
+        folder = Path(base_path)  # accepts a string or a Path
+        self._check_output_folder(folder)
+        backup = folder.with_name(f".{folder.name}.old")
+        if backup.exists():
+            raise FileExistsError(
+                f"{backup} is left from an earlier save; check it "
+                "and remove it before saving again")
+        folder.parent.mkdir(parents=True, exist_ok=True)
+
+        # 1. Write to a new folder next to the output, so the final move is a
+        #    rename on the same disk, not a copy.
+        new = Path(tempfile.mkdtemp(dir=folder.parent,
+                                    prefix=f".{folder.name}.new-"))
+        try:
+            self.write(new)
+        except BaseException:  # also on Ctrl+C
+            shutil.rmtree(new, ignore_errors=True)
+            raise
+
+        # 2. Move the old folder aside, if there is one.
+        if folder.exists():
+            try:
+                folder.rename(backup)
+            except OSError:
+                shutil.rmtree(new, ignore_errors=True)
+                raise
+
+        # 3. Put the new folder in place. If that fails, put the old one back.
+        try:
+            new.rename(folder)
+        except OSError:
+            if backup.exists():
+                backup.rename(folder)
+            shutil.rmtree(new, ignore_errors=True)
+            raise
+
+        # 4. Everything worked; the old version is no longer needed.
+        if backup.exists():
+            try:
+                shutil.rmtree(backup)
+            except OSError as exc:
+                logger.warning("Saved, but the old version could not be "
+                               "removed from %s: %s", backup, exc)
+
+    def _check_output_folder(self, folder):
+        """Refuse outputs that safe_write would get wrong or lose data with."""
+        if folder.name in ("", ".", ".."):
+            raise ValueError(
+                f"{folder} is not allowed; give the crate's folder by name")
+        if folder.is_file() or folder.name == BASENAME:
+            raise NotADirectoryError(
+                f"{folder} should be the crate's folder, not a file")
+        if (folder.is_dir() and any(folder.iterdir())
+                and not (folder / BASENAME).exists()):
+            raise FileExistsError(
+                f"{folder} has files but is not a crate; saving would "
+                "delete them")
+        if isinstance(self.source, (str, Path)) and Path(self.source).is_dir():
+            source = Path(self.source).resolve()
+            output = folder.resolve()
+            if output != source and output.is_relative_to(source):
+                raise ValueError(
+                    f"{folder} is inside the crate's own folder {source}")
 
     def add_packaged_copy(self, source, asset_id, dest_path=None,
                           properties=None):
