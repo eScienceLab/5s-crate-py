@@ -24,7 +24,7 @@ python -m pip install -e .
 To load the library and create the framework RO-Crate:
 
 ```python
-from fivesafe_crate import FiveSafesCrate
+from fivesafe_crate_py import FiveSafesCrate
 
 crate = FiveSafesCrate(
     root_dataset_id="https://tre72.example.org/activities/A123/current",
@@ -44,6 +44,20 @@ user_provenance = {
 
 crate.add_person_from_prov(user_provenance)
 ```
+
+To add a packaged copy of a pre-existing data asset represented by an absolute IRI:
+
+```python
+asset_id = "https://tre72.example.org/activities/A123/assets/count/v1"
+crate.add_file(asset_id)  # the asset, by reference (no payload)
+crate.add_packaged_copy(
+    "count.csv",
+    asset_id,
+    dest_path="outputs/count-v1.csv"
+)
+```
+
+A file is linked to the asset with `encodesCreativeWork`, a folder with `exampleOfWork`.
 
 To write out the RO-Crate:
 
