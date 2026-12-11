@@ -88,28 +88,26 @@ class FiveSafesCrate(ROCrate):
                  ):
         super().__init__(source, gen_preview, init, exclude,
                          rocrate_base_version, load_subcrates, root_dataset_id)
-        
+
         self.add(ContextEntity(self, f"https://w3id.org/5s-crate/{version}",
-					properties = {
-						"@type": ["CreativeWork", "Profile"],
-						"name": "Five Safes RO-Crate profile",
-						"version": version
-					}
-                ))
+                               properties={
+                                   "@type": ["CreativeWork", "Profile"],
+                                   "name": "Five Safes RO-Crate profile",
+                                   "version": version
+                               }))
         self.root_dataset["conformsTo"] = [{"@id": f"https://w3id.org/5s-crate/{version}"}]
 
         if record_identifier:
-            self.recordIdentifier = {"@id":record_identifier}
+            self.recordIdentifier = {"@id": record_identifier}
 
         if identifier:
-            self.identifier = {"@id":identifier}
+            self.identifier = {"@id": identifier}
 
         if self.mode == Mode.CREATE:
             del self.root_dataset["datePublished"]
             self.root_dataset["dateCreated"] = iso_now()
 
         self._original = copy.deepcopy(self.__dict__)
-
 
     @property
     def recordIdentifier(self):
@@ -144,7 +142,7 @@ class FiveSafesCrate(ROCrate):
         self.root_dataset['pav:previousVersion'] = value
 
     def add_person_from_prov(self, metadata):
-        self.add(Person(self, metadata['orcid'], properties = metadata))
+        self.add(Person(self, metadata['orcid'], properties=metadata))
 
     def _has_version(self):
         """True if the root has a `version`, i.e. this crate is a snapshot."""
@@ -211,7 +209,7 @@ class FiveSafesCrate(ROCrate):
         super().write_detached(metadata_path)
         self._original = copy.deepcopy(self._get_current_state())
 
-    def safe_write(self, base_path):
+    def safe_write(self, base_path):  # noqa: C901 (flat steps, each try has its own except)
         """Save the crate to `base_path`, leaving it as it was on failure.
 
         The crate is written to a new folder first. Only once that has worked

@@ -190,7 +190,7 @@ def test_path_to_new_metadata_file_refused(output):
 
 
 def test_moving_old_folder_aside_fails_nothing_changed(output, existing_crate,
-                                                      monkeypatch):
+                                                       monkeypatch):
     real_rename = Path.rename
 
     def rename(self_path, target):
