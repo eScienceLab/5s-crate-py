@@ -127,7 +127,8 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties = metadata))
 
-    def is_snapshot(self):
+    def _has_version(self):
+        """True if the root has a `version`, i.e. this crate is a snapshot."""
         return self.root_dataset.get('version') is not None
 
     def _get_current_state(self):
@@ -141,7 +142,7 @@ class FiveSafesCrate(ROCrate):
         Set the dateModified property to the current time when a working record has been modified.
         """
 
-        if not self.is_snapshot() and self.datePublished is not None and self._has_changed():
+        if not self._has_version() and self.datePublished is not None and self._has_changed():
             self.root_dataset["dateModified"] = iso_now()
 
     def _set_date_published(self):
@@ -153,7 +154,7 @@ class FiveSafesCrate(ROCrate):
         lead to copies of a snapshot (same version number) with different `datePublished`.
         """
 
-        if self.is_snapshot() or self.datePublished is None:
+        if self._has_version() or self.datePublished is None:
             self.datePublished = iso_now()
 
     def _remove_date_modified_for_snapshot(self):
@@ -161,7 +162,7 @@ class FiveSafesCrate(ROCrate):
         Remove the dateModified property if this crate is a snapshot.
         """
 
-        if self.is_snapshot() and "dateModified" in self.root_dataset:
+        if self._has_version() and "dateModified" in self.root_dataset:
             del self.root_dataset["dateModified"]
 
     def _prepare_timestamps_for_write(self):
