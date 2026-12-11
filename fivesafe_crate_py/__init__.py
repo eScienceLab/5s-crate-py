@@ -101,14 +101,13 @@ class FiveSafesCrate(ROCrate):
             self.recordIdentifier = {"@id": record_identifier}
 
         if identifier:
-            self.identifier = {"@id":identifier}
+            self.identifier = {"@id": identifier}
 
         if self.mode == Mode.CREATE:
             del self.root_dataset["datePublished"]
             self.root_dataset["dateCreated"] = iso_now()
 
         self._original = copy.deepcopy(self.__dict__)
-
 
     @property
     def recordIdentifier(self):
@@ -210,7 +209,7 @@ class FiveSafesCrate(ROCrate):
         super().write_detached(metadata_path)
         self._original = copy.deepcopy(self._get_current_state())
 
-    def safe_write(self, base_path):
+    def safe_write(self, base_path):  # noqa: C901 (flat steps, each try has its own except)
         """Save the crate to `base_path`, leaving it as it was on failure.
 
         The crate is written to a new folder first. Only once that has worked
