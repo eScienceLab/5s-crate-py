@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import shutil
@@ -11,6 +12,7 @@ from rocrate.model.contextentity import ContextEntity
 from rocrate.model.entity import Entity
 from rocrate.model.metadata import BASENAME
 from rocrate.model.person import Person
+from rocrate.utils import iso_now, Mode
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +103,12 @@ class FiveSafesCrate(ROCrate):
         if identifier:
             self.identifier = {"@id":identifier}
 
+        if self.mode == Mode.CREATE:
+            del self.root_dataset["datePublished"]
+            self.root_dataset["dateCreated"] = iso_now()
+
+        self._original = copy.deepcopy(self.__dict__)
+
 
     @property
     def recordIdentifier(self):
@@ -137,20 +145,70 @@ class FiveSafesCrate(ROCrate):
     def add_person_from_prov(self, metadata):
         self.add(Person(self, metadata['orcid'], properties=metadata))
 
+    def _has_version(self):
+        """True if the root has a `version`, i.e. this crate is a snapshot."""
+        return self.root_dataset.get('version') is not None
+
+    def _get_current_state(self):
+        return {k: v for k, v in self.__dict__.items() if k != "_original"}
+
+    def _has_changed(self):
+        return self._get_current_state() != self._original
+
+    def _set_date_modified(self):
+        """
+        Set the dateModified property to the current time when a working record has been modified.
+        """
+
+        if not self._has_version() and self.datePublished is not None and self._has_changed():
+            self.root_dataset["dateModified"] = iso_now()
+
+    def _set_date_published(self):
+        """
+        Set the datePublished property to the current time if this crate is a
+        snapshot or the first working record.
+
+        Note that multiple calls of `write()`, `write_zip()` or `write_detached()`, could
+        lead to copies of a snapshot (same version number) with different `datePublished`.
+        """
+
+        if self._has_version() or self.datePublished is None:
+            self.datePublished = iso_now()
+
+    def _remove_date_modified_for_snapshot(self):
+        """
+        Remove the dateModified property if this crate is a snapshot.
+        """
+
+        if self._has_version() and "dateModified" in self.root_dataset:
+            del self.root_dataset["dateModified"]
+
+    def _prepare_timestamps_for_write(self):
+        self._set_date_modified()  # Set dateModified first as datePublished is checked
+        self._set_date_published()
+        self._remove_date_modified_for_snapshot()
+
     def write(self, base_path):
         """Write the crate, but never over an existing snapshot (#24)."""
         _refuse_snapshot_overwrite(base_path)
+        self._prepare_timestamps_for_write()
         super().write(base_path)
+        self._original = copy.deepcopy(self._get_current_state())
 
     def write_zip(self, out_path):
         """Write the crate as a zip, but never over a snapshot (#24)."""
         _refuse_snapshot_overwrite(out_path)
-        return super().write_zip(out_path)
+        self._prepare_timestamps_for_write()
+        zip_path = super().write_zip(out_path)
+        self._original = copy.deepcopy(self._get_current_state())
+        return zip_path
 
     def write_detached(self, metadata_path):
         """Write only the metadata file, but never over a snapshot (#24)."""
         _refuse_snapshot_overwrite(metadata_path)
+        self._prepare_timestamps_for_write()
         super().write_detached(metadata_path)
+        self._original = copy.deepcopy(self._get_current_state())
 
     def safe_write(self, base_path):
         """Save the crate to `base_path`, leaving it as it was on failure.
